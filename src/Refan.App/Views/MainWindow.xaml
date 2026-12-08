@@ -424,6 +424,9 @@
                 <Slider Minimum="250" Maximum="5000" SmallChange="250" LargeChange="250" TickFrequency="250" IsSnapToTickEnabled="True" Value="{Binding UpdateIntervalMs}" />
                 <CheckBox Margin="0,12,0,0" Content="Schließen minimiert in den Infobereich" IsChecked="{Binding MinimizeToTray}" />
                 <CheckBox Content="Minimiert starten" IsChecked="{Binding StartMinimized}" />
+                <CheckBox Content="Mit Windows starten (als Administrator)" IsChecked="{Binding Autostart}"
+                          IsEnabled="{Binding AutostartAvailable}"
+                          ToolTip="Legt eine Aufgabe „ReFan“ in der Windows-Aufgabenplanung an, die ReFan bei der Anmeldung mit Adminrechten und minimiert startet. Ohne Adminrechte fragt Windows einmal nach." />
                 <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,0" TextWrapping="Wrap"
                            Text="Beim Beenden gibt Refan alle Lüfter an das BIOS zurück. Fällt ein Sensor aus, läuft der Lüfter mit 100 %." />
                 <Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Margin="-8,10,0,0" Content="Konfigurationsordner öffnen" Click="OpenConfigFolder" />

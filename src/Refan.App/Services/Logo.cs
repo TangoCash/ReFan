@@ -21,10 +21,24 @@ public static class Logo
     /// <summary>Logo als skalierbares Bild (100 × 100 Einheiten).</summary>
     public static DrawingImage Image => _image ??= CreateImage();
 
-    private static DrawingImage CreateImage()
+    private static DrawingImage? _disc, _arrows, _letters;
+
+    /// <summary>Einzelne Ebenen für die Startanimation; alle mit demselben 100 × 100-Rahmen, damit sie deckungsgleich sind.</summary>
+    public static DrawingImage DiscLayer => _disc ??= CreateImage(DrawDisc);
+    public static DrawingImage ArrowsLayer => _arrows ??= CreateImage(DrawArrows);
+    public static DrawingImage LettersLayer => _letters ??= CreateImage(DrawLetters);
+
+    private static DrawingImage CreateImage() => CreateImage(Draw);
+
+    private static DrawingImage CreateImage(Action<DrawingContext> draw)
     {
         var group = new DrawingGroup();
-        using (var dc = group.Open()) Draw(dc);
+        using (var dc = group.Open())
+        {
+            // Unsichtbarer Rahmen: legt die Bildgröße unabhängig vom Inhalt auf 100 × 100 fest.
+            dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, 100, 100));
+            draw(dc);
+        }
         group.Freeze();
         var img = new DrawingImage(group);
         img.Freeze();
@@ -33,14 +47,25 @@ public static class Logo
 
     private static void Draw(DrawingContext dc)
     {
-        // Hintergrundscheibe, damit das Logo auch auf heller Taskleiste lesbar ist.
+        DrawDisc(dc);
+        DrawArrows(dc);
+        DrawLetters(dc);
+    }
+
+    // Hintergrundscheibe, damit das Logo auch auf heller Taskleiste lesbar ist.
+    private static void DrawDisc(DrawingContext dc) =>
         dc.DrawEllipse(new SolidColorBrush(Back), null, new Point(50, 50), 50, 50);
 
+    private static void DrawArrows(DrawingContext dc)
+    {
         // Oberer Pfeil (grün): von links über oben nach rechts, Spitze zeigt nach unten.
         DrawArrow(dc, Lime, startDeg: 195, endDeg: 335);
         // Unterer Pfeil (blau): von rechts über unten nach links, Spitze zeigt nach oben.
         DrawArrow(dc, Steel, startDeg: 15, endDeg: 155);
+    }
 
+    private static void DrawLetters(DrawingContext dc)
+    {
         var ft = new FormattedText("Re", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
             new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
             40, Brushes.White, 1.0);

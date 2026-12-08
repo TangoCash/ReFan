@@ -22,6 +22,7 @@ public sealed partial class MainViewModel : ObservableObject
     private int _snapshotPending;
     private bool _isLoading = true, _showHidden, _showSettings;
     private string? _errorText;
+    private readonly bool _isAdmin;
 
     public MainViewModel(FanEngine engine, string configPath, bool simulated, bool isAdmin, bool pawnIoInstalled)
     {
@@ -29,6 +30,7 @@ public sealed partial class MainViewModel : ObservableObject
         _configPath = configPath;
         _dispatcher = Dispatcher.CurrentDispatcher;
         IsSimulated = simulated;
+        _isAdmin = isAdmin;
         ShowAdminBanner = !simulated && !isAdmin;
         ShowPawnIoBanner = !simulated && !pawnIoInstalled;
 
@@ -51,6 +53,7 @@ public sealed partial class MainViewModel : ObservableObject
         RenameProfileCommand = new RelayCommand(p => { if (p is ProfileViewModel pv) RenameProfile(pv); });
         DeleteProfileCommand = new RelayCommand(p => { if (p is ProfileViewModel pv) DeleteProfile(pv); });
         InitUpdates();
+        InitAutostart();
 
         engine.Ready += () => _dispatcher.BeginInvoke(OnEngineReady);
         engine.Updated += OnEngineUpdated;

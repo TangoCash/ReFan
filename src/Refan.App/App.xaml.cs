@@ -36,12 +36,33 @@ public partial class App : Application
             return;
         }
 
+        // Erhöhter Helfer für die Autostart-Einstellung: Aufgabe ändern und sofort beenden.
+        if (e.Args.Contains(Autostart.HelperArg, StringComparer.OrdinalIgnoreCase))
+        {
+            Shutdown(Autostart.RunHelper(e.Args));
+            return;
+        }
+
+        // Erhöhter Helfer der Installation: nach Programme kopieren, Verknüpfung, installierte Exe starten.
+        if (e.Args.Contains(Installer.HelperArg, StringComparer.OrdinalIgnoreCase))
+        {
+            Shutdown(Installer.RunHelper(e.Args));
+            return;
+        }
+
         Simulated = e.Args.Contains("--simulate", StringComparer.OrdinalIgnoreCase);
         bool minimized = e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
 
         bool updated = e.Args.Contains("--updated", StringComparer.OrdinalIgnoreCase);
         WaitForPreviousInstance(e.Args);
         Updater.CleanupLeftovers();
+
+        // Gestartet aus Downloads o. Ä.: nach Programme installieren und die installierte Exe übernehmen lassen.
+        if (!Simulated && Installer.HandOff(e.Args, Elevation.IsAdministrator()))
+        {
+            Shutdown();
+            return;
+        }
 
         // Zwei Instanzen würden sich gegenseitig die Lüfter verstellen.
         _mutex = new Mutex(true, MutexName + (Simulated ? ".sim" : ""), out bool created);
@@ -81,6 +102,8 @@ public partial class App : Application
         _engine.Start();
 
         if (!(minimized || config.StartMinimized)) ShowMainWindow();
+        // Minimiert gestartet: kurz das Logo zeigen, damit man sieht, dass ReFan läuft.
+        else new SplashWindow().Show();
         if (updated)
             _tray.ShowBalloon("ReFan aktualisiert", $"ReFan {Updater.CurrentVersion} läuft.");
 
