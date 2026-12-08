@@ -39,6 +39,10 @@ public partial class App : Application
         Simulated = e.Args.Contains("--simulate", StringComparer.OrdinalIgnoreCase);
         bool minimized = e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
 
+        bool updated = e.Args.Contains("--updated", StringComparer.OrdinalIgnoreCase);
+        WaitForPreviousInstance(e.Args);
+        Updater.CleanupLeftovers();
+
         // Zwei Instanzen würden sich gegenseitig die Lüfter verstellen.
         _mutex = new Mutex(true, MutexName + (Simulated ? ".sim" : ""), out bool created);
         if (!created)
@@ -70,9 +74,15 @@ public partial class App : Application
         _trayTimer.Tick += (_, _) => _tray.Text = "ReFan – " + (vm.TrayText is { Length: > 0 } t ? t : "läuft");
         _trayTimer.Start();
 
+        vm.UpdateFound = release => _tray?.ShowBalloon("ReFan-Update verfügbar",
+            $"Version {release.Version} ist erschienen. Klicken zum Öffnen.", ShowMainWindow);
+        vm.RestartForUpdate = RestartForUpdate;
+
         _engine.Start();
 
         if (!(minimized || config.StartMinimized)) ShowMainWindow();
+        if (updated)
+            _tray.ShowBalloon("ReFan aktualisiert", $"ReFan {Updater.CurrentVersion} läuft.");
 
         // --flyout: Flyout direkt öffnen (z. B. für eine Verknüpfung oder Tastenkürzel).
         if (e.Args.Contains("--flyout", StringComparer.OrdinalIgnoreCase))
@@ -124,6 +134,41 @@ public partial class App : Application
         MessageBox.Show("Neustart abgebrochen. Bitte Refan neu starten, um die Lüftersteuerung fortzusetzen.",
             "Refan", MessageBoxButton.OK, MessageBoxImage.Warning);
         ExitApp();
+    }
+
+    /// <summary>Nach dem Austausch der Exe: Lüfter ans BIOS, Mutex frei, neue Version starten.</summary>
+    private void RestartForUpdate()
+    {
+        _vm?.SaveNow();
+        StopEngine();
+        _mutex?.ReleaseMutex();
+        _mutex?.Dispose();
+        _mutex = null;
+        try
+        {
+            Updater.StartNewInstance(Simulated ? "--simulate" : "");
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write("Update-Neustart", ex);
+            MessageBox.Show("Das Update ist installiert, ReFan konnte aber nicht neu gestartet werden. Bitte manuell starten.",
+                "ReFan", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        ExitApp();
+    }
+
+    /// <summary>--wait-pid N: warten, bis die alte Instanz (nach einem Update) beendet ist.</summary>
+    private static void WaitForPreviousInstance(string[] args)
+    {
+        int i = Array.FindIndex(args, a => a.Equals("--wait-pid", StringComparison.OrdinalIgnoreCase));
+        if (i < 0 || i + 1 >= args.Length || !int.TryParse(args[i + 1], out int pid)) return;
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            p.WaitForExit(15000);
+        }
+        catch (ArgumentException) { /* schon beendet */ }
+        catch (InvalidOperationException) { }
     }
 
     private void StopEngine()

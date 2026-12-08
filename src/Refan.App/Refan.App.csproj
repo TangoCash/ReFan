@@ -10,7 +10,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>Refan</AssemblyName>
     <RootNamespace>Refan.App</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.1.0</Version>
     <Product>ReFan</Product>
     <ApplicationIcon>Assets/refan.ico</ApplicationIcon>
   </PropertyGroup>

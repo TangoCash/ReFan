@@ -341,6 +341,26 @@
                                Text="Der Treiber PawnIO ist nicht installiert. LibreHardwareMonitor braucht ihn für Mainboard- und CPU-Sensoren sowie die Lüftersteuerung." />
                 </DockPanel>
             </Border>
+            <Border Background="{StaticResource AccentTint}" Padding="16,10" Visibility="{Binding ShowUpdateBanner, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource TextButton}" Content="Was ist neu?" Command="{Binding ShowReleaseNotesCommand}" />
+                        <Button Style="{StaticResource OutlineButton}" Margin="8,0,0,0" Content="{Binding InstallUpdateText}" Command="{Binding InstallUpdateCommand}" />
+                        <Button Style="{StaticResource IconButton}" Margin="6,0,0,0" Content="&#xE711;" ToolTip="Später" Command="{Binding DismissUpdateCommand}" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock TextWrapping="Wrap">
+                            <Run Text="&#xE895;" FontFamily="Segoe MDL2 Assets" Foreground="{StaticResource Accent}" />
+                            <Run Text="{Binding UpdateBannerText, Mode=OneWay}" />
+                        </TextBlock>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Visibility="{Binding IsUpdating, Converter={StaticResource BoolToVis}}">
+                            <ProgressBar Width="220" Height="4" Maximum="100" Value="{Binding UpdateProgress, Mode=OneWay}"
+                                         Foreground="{StaticResource Accent}" Background="{StaticResource Track}" BorderThickness="0" />
+                            <TextBlock Style="{StaticResource Caption}" Margin="10,0,0,0" Text="{Binding UpdateStatus}" />
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
             <Border Background="#5A2323" Padding="16,10" Visibility="{Binding ErrorText, Converter={StaticResource NullToVis}}">
                 <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" />
             </Border>
@@ -407,6 +427,15 @@
                 <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,0" TextWrapping="Wrap"
                            Text="Beim Beenden gibt Refan alle Lüfter an das BIOS zurück. Fällt ein Sensor aus, läuft der Lüfter mit 100 %." />
                 <Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Margin="-8,10,0,0" Content="Konfigurationsordner öffnen" Click="OpenConfigFolder" />
+
+                <Border Height="1" Background="{StaticResource Line}" Margin="0,12,0,12" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Jetzt prüfen" Command="{Binding CheckUpdatesNowCommand}" />
+                    <TextBlock Text="{Binding VersionText}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                </DockPanel>
+                <CheckBox Margin="0,6,0,0" Content="Automatisch nach Updates suchen" IsChecked="{Binding CheckForUpdates}" />
+                <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding UpdateStatus}"
+                           Visibility="{Binding UpdateStatus, Converter={StaticResource NullToVis}}" />
             </StackPanel>
         </Border>
 

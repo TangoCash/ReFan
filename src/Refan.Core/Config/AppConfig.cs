@@ -11,6 +11,8 @@ public sealed class AppConfig
     public int UpdateIntervalMs { get; set; } = 1000;
     public bool MinimizeToTray { get; set; } = true;
     public bool StartMinimized { get; set; }
+    /// <summary>Beim Start und alle 12 Stunden auf GitHub nach einer neueren Version suchen.</summary>
+    public bool CheckForUpdates { get; set; } = true;
     public List<Curve> Curves { get; set; } = [];
     public List<ControlConfig> Controls { get; set; } = [];
     public List<Profile> Profiles { get; set; } = [];

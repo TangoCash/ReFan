@@ -38,6 +38,16 @@ public sealed class TrayIcon : IDisposable
         };
     }
 
+    private Action? _balloonClick;
+
+    /// <summary>Windows-Benachrichtigung am Tray-Icon; Klick darauf ruft <paramref name="onClick"/> auf.</summary>
+    public void ShowBalloon(string title, string text, Action? onClick = null)
+    {
+        if (_balloonClick is null) _icon.BalloonTipClicked += (_, _) => _balloonClick?.Invoke();
+        _balloonClick = onClick ?? (() => { });
+        _icon.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.Info);
+    }
+
     public string Text
     {
         set => _icon.Text = value.Length > 63 ? value[..63] : value;

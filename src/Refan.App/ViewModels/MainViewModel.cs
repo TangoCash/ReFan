@@ -12,7 +12,7 @@ using Refan.Core.Hardware;
 
 namespace Refan.App.ViewModels;
 
-public sealed class MainViewModel : ObservableObject
+public sealed partial class MainViewModel : ObservableObject
 {
     private readonly FanEngine _engine;
     private readonly string _configPath;
@@ -50,6 +50,7 @@ public sealed class MainViewModel : ObservableObject
         AddProfileCommand = new RelayCommand(AddProfile);
         RenameProfileCommand = new RelayCommand(p => { if (p is ProfileViewModel pv) RenameProfile(pv); });
         DeleteProfileCommand = new RelayCommand(p => { if (p is ProfileViewModel pv) DeleteProfile(pv); });
+        InitUpdates();
 
         engine.Ready += () => _dispatcher.BeginInvoke(OnEngineReady);
         engine.Updated += OnEngineUpdated;
