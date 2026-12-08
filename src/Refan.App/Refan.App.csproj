@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>Refan</AssemblyName>
+    <RootNamespace>Refan.App</RootNamespace>
+    <Version>0.2.0</Version>
+    <Product>ReFan</Product>
+    <ApplicationIcon>Assets/refan.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms nur für das Tray-Icon; Namenskollisionen mit WPF vermeiden. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Refan.Core\Refan.Core.csproj" />
+  </ItemGroup>
+
+</Project>

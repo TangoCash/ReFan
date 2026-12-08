@@ -1,0 +1,421 @@
+<Window x:Class="Refan.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Refan.App.ViewModels"
+        xmlns:c="clr-namespace:Refan.App.Controls"
+        Title="ReFan – Lüftersteuerung" Width="1360" Height="900" MinWidth="420" MinHeight="400"
+        Background="{StaticResource WindowBg}" Foreground="{StaticResource Fg}" FontFamily="Segoe UI" UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <ItemsPanelTemplate x:Key="Wrap">
+            <WrapPanel />
+        </ItemsPanelTemplate>
+
+        <!-- Kopfzeile einer Kurvenkarte: Typ-Abzeichen, Name, Menü -->
+        <DataTemplate x:Key="CurveHeader" DataType="{x:Type vm:CurveViewModel}">
+            <DockPanel Margin="0,0,0,12">
+                <Border x:Name="Badge" DockPanel.Dock="Left" Style="{StaticResource Badge}" Background="{StaticResource AccentTint}" Margin="0,0,8,0">
+                    <TextBlock x:Name="BadgeText" Text="Graph" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Accent}" />
+                </Border>
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE712;" Click="OpenMenu" ToolTip="Mehr" Foreground="{StaticResource FgDim}">
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Kurve löschen" Command="{Binding DeleteCommand}" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+                <TextBox Style="{StaticResource LineTextBox}" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center" />
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding KindName}" Value="Flach">
+                    <Setter TargetName="Badge" Property="Background" Value="{StaticResource SteelTint}" />
+                    <Setter TargetName="BadgeText" Property="Foreground" Value="{StaticResource Steel}" />
+                    <Setter TargetName="BadgeText" Property="Text" Value="Fest" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding KindName}" Value="Mix">
+                    <Setter TargetName="Badge" Property="Background" Value="{StaticResource AmberTint}" />
+                    <Setter TargetName="BadgeText" Property="Foreground" Value="{StaticResource Amber}" />
+                    <Setter TargetName="BadgeText" Property="Text" Value="Mix" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:GraphCurveViewModel}">
+            <Border Style="{StaticResource Card}" Background="{StaticResource CurveCard}" Padding="16,14,12,16" VerticalAlignment="Top">
+                <StackPanel>
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CurveHeader}" />
+                    <TextBlock Style="{StaticResource Caption}" Text="Temperaturquelle" Margin="2,0,0,4" />
+                    <ComboBox ItemsSource="{Binding Sensors}" SelectedItem="{Binding SelectedSensor}" MaxDropDownHeight="420" Margin="0,0,4,12">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <!-- Eingelassenes Diagrammfeld mit Wert oben links -->
+                    <Border Background="{StaticResource Inset}" CornerRadius="10" Height="150" Margin="0,0,4,0" ClipToBounds="True">
+                        <Grid>
+                            <c:CurveGraph Margin="0,36,0,6" Points="{Binding Points, Mode=OneWay}" CurrentTemperature="{Binding Temperature}" />
+                            <StackPanel Orientation="Horizontal" Margin="12,8,0,0" VerticalAlignment="Top" HorizontalAlignment="Left">
+                                <TextBlock Text="{Binding ValueText}" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding TemperatureText}" Style="{StaticResource Caption}" FontSize="13" Margin="10,0,0,2" VerticalAlignment="Bottom" />
+                            </StackPanel>
+                            <Button Style="{StaticResource IconButton}" Content="&#xE70F;" FontSize="14" Command="{Binding EditCommand}" ToolTip="Kurve bearbeiten"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0" Foreground="{StaticResource Accent}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:FlatCurveViewModel}">
+            <Border Style="{StaticResource Card}" Background="{StaticResource CurveCard}" Padding="16,14,12,16" VerticalAlignment="Top">
+                <StackPanel>
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CurveHeader}" />
+                    <Border Background="{StaticResource Inset}" CornerRadius="10" Padding="14,10" Margin="0,0,4,0">
+                        <StackPanel>
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Style="{StaticResource IconButton}" Width="30" Height="30" FontSize="12" Content="&#xE738;" Command="{Binding DecreaseCommand}" ToolTip="−5 %" />
+                                    <Button Style="{StaticResource IconButton}" Width="30" Height="30" FontSize="12" Content="&#xE710;" Command="{Binding IncreaseCommand}" ToolTip="+5 %" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding FlatValue, StringFormat={}{0:0} %}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Slider Minimum="0" Maximum="100" Value="{Binding FlatValue}" SmallChange="1" LargeChange="5" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:MixCurveViewModel}">
+            <Border Style="{StaticResource Card}" Background="{StaticResource CurveCard}" Padding="16,14,12,16" VerticalAlignment="Top">
+                <StackPanel>
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CurveHeader}" />
+                    <TextBlock Style="{StaticResource Caption}" Text="Funktion" Margin="2,0,0,4" />
+                    <ComboBox Margin="0,0,4,12" ItemsSource="{x:Static vm:MixCurveViewModel.Functions}"
+                              SelectedValuePath="Key" SelectedValue="{Binding Function}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Value}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Border Background="{StaticResource Inset}" CornerRadius="10" Padding="12,8" Margin="0,0,4,0">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding ValueText}" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Kombiniert" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Entries}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Curve.Name}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:ControlViewModel}">
+            <Border Style="{StaticResource Card}" Background="{StaticResource ControlCard}" Padding="16,14,12,14" VerticalAlignment="Top">
+                <StackPanel>
+                    <!-- Kopf: Status-Punkt, Name, Menü -->
+                    <DockPanel>
+                        <Ellipse x:Name="Status" DockPanel.Dock="Left" Width="9" Height="9" Margin="2,0,6,0" Fill="{StaticResource Line}" VerticalAlignment="Center" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE712;" Click="OpenMenu" ToolTip="Mehr" Foreground="{StaticResource FgDim}">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Originalnamen wiederherstellen" Command="{Binding ResetNameCommand}" />
+                                    <MenuItem Command="{Binding ToggleHiddenCommand}">
+                                        <MenuItem.Style>
+                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <Setter Property="Header" Value="Ausblenden" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Hidden}" Value="True">
+                                                        <Setter Property="Header" Value="Einblenden" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </MenuItem.Style>
+                                    </MenuItem>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <TextBox Style="{StaticResource LineTextBox}" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center" ToolTip="{Binding HardwareLabel}" />
+                    </DockPanel>
+
+                    <!-- Ring links, Bedienung rechts -->
+                    <Grid Margin="0,12,4,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="112" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid Width="112" Height="112">
+                            <c:RingGauge x:Name="Ring" Value="{Binding PercentValue}" Thickness="9" RingBrush="{StaticResource Accent}" TrackBrush="{StaticResource Track}" />
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0">
+                                <TextBlock Text="{Binding PercentText}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding RpmShort}" Style="{StaticResource Caption}" HorizontalAlignment="Center" />
+                                <TextBlock Text="RPM" Style="{StaticResource Caption}" FontSize="10" HorizontalAlignment="Center"
+                                           Visibility="{Binding RpmText, Converter={StaticResource NullToVis}}" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <DockPanel Margin="0,0,0,10">
+                                <CheckBox DockPanel.Dock="Left" Style="{StaticResource Switch}" IsChecked="{Binding Enabled}" VerticalAlignment="Center"
+                                          ToolTip="Ein: ReFan steuert diesen Lüfter. Aus: BIOS steuert." />
+                                <TextBlock x:Name="ModeText" Text="BIOS" Style="{StaticResource Caption}" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedChoice}" IsEnabled="{Binding Enabled}"
+                                      Opacity="{Binding Enabled, Converter={StaticResource BoolToOpacity}}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <Slider Margin="2,10,6,0" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5"
+                            Value="{Binding ManualPercent}" IsEnabled="{Binding Enabled}"
+                            Visibility="{Binding IsManual, Converter={StaticResource BoolToVis}}"
+                            Opacity="{Binding Enabled, Converter={StaticResource BoolToOpacity}}" />
+
+                    <TextBlock Text="Sensor oder Kurve fehlt – läuft mit 100 %" Foreground="{StaticResource Warn}" FontSize="12" Margin="2,8,0,0"
+                               Visibility="{Binding Failsafe, Converter={StaticResource BoolToVis}}" />
+
+                    <ToggleButton IsChecked="{Binding IsExpanded}" Cursor="Hand" Margin="2,8,0,0" HorizontalAlignment="Left">
+                        <ToggleButton.Template>
+                            <ControlTemplate TargetType="ToggleButton">
+                                <StackPanel Orientation="Horizontal" Background="Transparent">
+                                    <TextBlock x:Name="G" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9" VerticalAlignment="Center" Margin="0,1,6,0" Foreground="{StaticResource FgDim}" />
+                                    <TextBlock Text="Feineinstellung" FontSize="12" Foreground="{StaticResource FgDim}" />
+                                </StackPanel>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Setter TargetName="G" Property="Text" Value="&#xE70D;" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </ToggleButton.Template>
+                    </ToggleButton>
+
+                    <Border Background="{StaticResource Inset}" CornerRadius="10" Padding="12,8" Margin="0,8,4,0"
+                            Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Caption}" Text="{Binding MinPercent, StringFormat=Minimum: {0:0} %}" />
+                            <Slider Minimum="0" Maximum="100" SmallChange="1" Value="{Binding MinPercent}" />
+                            <TextBlock Style="{StaticResource Caption}" Text="{Binding Offset, StringFormat=Offset auf Kurve: {0:+0;-0;0} %}" Margin="0,6,0,0" />
+                            <Slider Minimum="-50" Maximum="50" SmallChange="1" Value="{Binding Offset}" />
+                            <TextBlock Style="{StaticResource Caption}" Text="{Binding HardwareLabel}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Enabled}" Value="True">
+                    <Setter TargetName="Status" Property="Fill" Value="{StaticResource Accent}" />
+                    <Setter TargetName="ModeText" Property="Text" Value="ReFan" />
+                    <Setter TargetName="ModeText" Property="Foreground" Value="{StaticResource Fg}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Enabled}" Value="False">
+                    <Setter TargetName="Ring" Property="RingBrush" Value="{StaticResource Steel}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Failsafe}" Value="True">
+                    <Setter TargetName="Status" Property="Fill" Value="{StaticResource Warn}" />
+                    <Setter TargetName="Ring" Property="RingBrush" Value="{StaticResource Warn}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:SensorGroupViewModel}">
+            <Border Style="{StaticResource Card}" Background="{StaticResource SensorCard}" Padding="18,14,18,14" VerticalAlignment="Top" Width="380">
+                <StackPanel>
+                    <TextBlock Text="{Binding HardwareName}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" TextTrimming="CharacterEllipsis" />
+                    <ItemsControl ItemsSource="{Binding Sections}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,2,0,6">
+                                    <ToggleButton IsChecked="{Binding IsExpanded}" Cursor="Hand" Margin="0,2,0,4">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="ToggleButton">
+                                                <StackPanel Orientation="Horizontal" Background="Transparent">
+                                                    <TextBlock x:Name="G" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource Accent}" />
+                                                    <TextBlock Text="{Binding Header}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Accent}" />
+                                                </StackPanel>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="G" Property="Text" Value="&#xE70D;" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+                                    <ItemsControl ItemsSource="{Binding Sensors}" Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="18,2,0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition />
+                                                        <ColumnDefinition Width="80" />
+                                                        <ColumnDefinition Width="120" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource FgDim}" ToolTip="{Binding OriginalName}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding ValueText}" TextAlignment="Right" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding MinMaxText}" TextAlignment="Right" Style="{StaticResource Caption}" VerticalAlignment="Center" ToolTip="Min / Max seit Start" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Kopfzeile: Logo und Profile -->
+        <Border Background="#1B1C1F" Padding="26,12" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <Image x:Name="LogoImg" Width="40" Height="40" Margin="0,0,12,0" DockPanel.Dock="Left" />
+                <TextBlock Text="ReFan" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" DockPanel.Dock="Left" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Text="Profil" Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ItemsControl ItemsSource="{Binding Profiles}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource ProfileChip}" Margin="0,0,6,0" Content="{Binding Name}" MinWidth="70"
+                                        Command="{Binding DataContext.ActivateProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}" ToolTip="Klicken zum Aktivieren, Rechtsklick für Optionen">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Umbenennen" Command="{Binding PlacementTarget.Tag.RenameProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                            <MenuItem Header="Löschen" Command="{Binding PlacementTarget.Tag.DeleteProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                    <Button.Tag>
+                                        <Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                    </Button.Tag>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Style="{StaticResource IconButton}" Content="&#xE710;" ToolTip="Neues Profil aus aktuellem Zustand" Command="{Binding AddProfileCommand}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Hinweise -->
+        <StackPanel Grid.Row="1">
+            <Border Background="#4D3A1A" Padding="16,10" Visibility="{Binding ShowAdminBanner, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButton}" Content="Als Administrator neu starten" Click="RestartAsAdmin" />
+                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                               Text="Ohne Administratorrechte können Mainboard-Lüfter weder gelesen noch gesteuert werden." />
+                </DockPanel>
+            </Border>
+            <Border Background="#4D3A1A" Padding="16,10" Visibility="{Binding ShowPawnIoBanner, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButton}" Content="pawnio.eu öffnen" Click="OpenPawnIo" />
+                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                               Text="Der Treiber PawnIO ist nicht installiert. LibreHardwareMonitor braucht ihn für Mainboard- und CPU-Sensoren sowie die Lüftersteuerung." />
+                </DockPanel>
+            </Border>
+            <Border Background="#5A2323" Padding="16,10" Visibility="{Binding ErrorText, Converter={StaticResource NullToVis}}">
+                <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" />
+            </Border>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="26,18,6,10">
+            <StackPanel>
+                <!-- Steuerungen -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Steuerungen" />
+                    <TextBlock Text="{Binding ProviderName, StringFormat=  ·  {0}}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="6,4,0,0" />
+                    <CheckBox Content="Ausgeblendete zeigen" IsChecked="{Binding ShowHidden}" Margin="22,4,0,0" VerticalAlignment="Center" />
+                    <Button Style="{StaticResource IconButton}" Content="&#xE713;" Margin="14,0,0,0" ToolTip="Einstellungen" Command="{Binding ToggleSettingsCommand}" />
+                </StackPanel>
+
+                <TextBlock Style="{StaticResource Caption}" FontSize="14" Margin="0,0,0,20" TextWrapping="Wrap"
+                           Visibility="{Binding HasNoControls, Converter={StaticResource BoolToVis}}"
+                           Text="Keine steuerbaren Lüfter gefunden. Mainboard-Lüfter brauchen Administratorrechte und den PawnIO-Treiber; GPU-Lüfter werden je nach Treiber unterstützt." />
+
+                <ItemsControl ItemsSource="{Binding ControlsView}" ItemsPanel="{StaticResource Wrap}" />
+
+                <!-- Kurven -->
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,16">
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Kurven" />
+                    <Button Style="{StaticResource OutlineButton}" Margin="18,0,0,0" Click="OpenMenu">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock Text="Kurve hinzufügen" Foreground="{StaticResource Accent}" />
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Graph (Temperatur → %)" Command="{Binding AddGraphCurveCommand}" />
+                                <MenuItem Header="Flach (fester Wert)" Command="{Binding AddFlatCurveCommand}" />
+                                <MenuItem Header="Mix (mehrere Kurven kombinieren)" Command="{Binding AddMixCurveCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+
+                <ItemsControl ItemsSource="{Binding Curves}" ItemsPanel="{StaticResource Wrap}" />
+
+                <!-- Sensoren -->
+                <TextBlock Style="{StaticResource SectionTitle}" Text="Sensoren" Margin="0,10,0,16" />
+                <ItemsControl ItemsSource="{Binding SensorGroups}" ItemsPanel="{StaticResource Wrap}" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Einstellungen -->
+        <Border Grid.Row="2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,24,0" Width="320"
+                Background="{StaticResource PopupBg}" CornerRadius="12" Padding="20,16"
+                Visibility="{Binding ShowSettings, Converter={StaticResource BoolToVis}}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.55" />
+            </Border.Effect>
+            <StackPanel>
+                <DockPanel Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" Command="{Binding ToggleSettingsCommand}" />
+                    <TextBlock Text="Einstellungen" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Caption}" Text="{Binding UpdateIntervalMs, StringFormat=Aktualisierungsintervall: {0} ms}" />
+                <Slider Minimum="250" Maximum="5000" SmallChange="250" LargeChange="250" TickFrequency="250" IsSnapToTickEnabled="True" Value="{Binding UpdateIntervalMs}" />
+                <CheckBox Margin="0,12,0,0" Content="Schließen minimiert in den Infobereich" IsChecked="{Binding MinimizeToTray}" />
+                <CheckBox Content="Minimiert starten" IsChecked="{Binding StartMinimized}" />
+                <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,0" TextWrapping="Wrap"
+                           Text="Beim Beenden gibt Refan alle Lüfter an das BIOS zurück. Fällt ein Sensor aus, läuft der Lüfter mit 100 %." />
+                <Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Margin="-8,10,0,0" Content="Konfigurationsordner öffnen" Click="OpenConfigFolder" />
+            </StackPanel>
+        </Border>
+
+        <!-- Laden -->
+        <Border Grid.RowSpan="3" Background="#E62B2B2B" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="&#xE9F5;" FontFamily="Segoe MDL2 Assets" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource Accent}" />
+                <TextBlock Text="Hardware wird erkannt …" FontSize="18" Margin="0,14,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

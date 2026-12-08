@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Refan.App/Refan.App.csproj" />
+    <Project Path="src/Refan.Core/Refan.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Refan.Tests/Refan.Tests.csproj" />
+  </Folder>
+</Solution>
