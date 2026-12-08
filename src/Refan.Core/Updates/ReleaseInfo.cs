@@ -19,6 +19,8 @@ public static partial class ReleaseParser
     public const string Repository = "TangoCash/ReFan";
     public const string LatestReleaseApi = "https://api.github.com/repos/" + Repository + "/releases/latest";
     public const string ReleasesPage = "https://github.com/" + Repository + "/releases";
+    /// <summary>Name der Exe in jedem Release.</summary>
+    public const string AssetFileName = "ReFan.exe";
     private const string TrustedPrefix = "https://github.com/" + Repository + "/";
 
     [GeneratedRegex(@"^v?(\d+)\.(\d+)\.(\d+)$")]
@@ -72,7 +74,7 @@ public static partial class ReleaseParser
                 string? name = Str(a, "name");
                 string? url = Str(a, "browser_download_url");
                 if (name is null || url is null || !IsTrusted(url)) continue;
-                if (!name.EndsWith("-win-x64.exe", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!name.Equals(AssetFileName, StringComparison.OrdinalIgnoreCase)) continue;
                 assetName = name;
                 assetUrl = url;
                 size = a.TryGetProperty("size", out var s) && s.TryGetInt64(out long l) ? l : 0;

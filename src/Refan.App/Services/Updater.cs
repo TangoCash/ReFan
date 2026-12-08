@@ -22,13 +22,13 @@ public static class Updater
 
     /// <summary>
     /// Nur eine Single-File-Exe kann sich selbst ersetzen (nicht dotnet run / bin-Ordner):
-    /// ein normaler Build hat Refan.dll neben der Exe, die Single-File-Exe nicht.
+    /// ein normaler Build hat ReFan.dll neben der Exe, die Single-File-Exe nicht.
     /// </summary>
     public static bool CanSelfUpdate =>
         Environment.ProcessPath is { } exe
         && Path.GetFileName(exe).EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
         && !Path.GetFileName(exe).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase)
-        && !File.Exists(Path.Combine(AppContext.BaseDirectory, "Refan.dll"));
+        && !File.Exists(Path.Combine(AppContext.BaseDirectory, "ReFan.dll"));
 
     private static string ExePath => Environment.ProcessPath!;
     private static string OldPath => ExePath + ".old";

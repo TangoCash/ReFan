@@ -12,9 +12,10 @@ public class UpdateTests
           "tag_name": "{{tag}}", "draft": false, "prerelease": {{(prerelease ? "true" : "false")}},
           "html_url": "{{Base}}/releases/tag/{{tag}}", "body": "Notizen",
           "assets": [
+            { "name": "ReFan-1.2.3-win-x64.exe.sig", "browser_download_url": "{{Base}}/x.sig", "size": 1 },
             { "name": "Quellcode.zip", "browser_download_url": "{{Base}}/archive/x.zip", "size": 1 },
-            { "name": "ReFan-1.2.3-win-x64.exe", "size": 6000000, "digest": "{{digest}}",
-              "browser_download_url": "{{assetUrl ?? Base + "/releases/download/" + tag + "/ReFan-1.2.3-win-x64.exe"}}" }
+            { "name": "ReFan.exe", "size": 6000000, "digest": "{{digest}}",
+              "browser_download_url": "{{assetUrl ?? Base + "/releases/download/" + tag + "/ReFan.exe"}}" }
           ]
         }
         """;
@@ -43,7 +44,7 @@ public class UpdateTests
         string sha = new('a', 64);
         var r = ReleaseParser.Parse(Json("v1.2.3", digest: "sha256:" + sha.ToUpperInvariant()))!;
         Assert.Equal(new Version(1, 2, 3), r.Version);
-        Assert.Equal("ReFan-1.2.3-win-x64.exe", r.AssetName);
+        Assert.Equal("ReFan.exe", r.AssetName);
         Assert.Equal(6000000, r.AssetSize);
         Assert.Equal(sha, r.AssetSha256);
         Assert.StartsWith(Base, r.PageUrl);
@@ -53,7 +54,7 @@ public class UpdateTests
     public void IgnoresPrereleaseAndForeignUrls()
     {
         Assert.Null(ReleaseParser.Parse(Json("v1.2.3", prerelease: true)));
-        var r = ReleaseParser.Parse(Json("v1.2.3", assetUrl: "https://evil.example/ReFan-1.2.3-win-x64.exe"))!;
+        var r = ReleaseParser.Parse(Json("v1.2.3", assetUrl: "https://evil.example/ReFan.exe"))!;
         Assert.Null(r.AssetUrl);
         Assert.Null(r.AssetSha256);
     }

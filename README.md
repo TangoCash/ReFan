@@ -25,7 +25,7 @@ dotnet test                                        # Tests für Core-Logik
 dotnet publish src/Refan.App -p:PublishProfile=SingleExe
 ```
 
-Das Ergebnis ist `publish/Refan.exe` (eine Datei, ca. 6 MB). Auf dem Zielrechner muss die
+Das Ergebnis ist `publish/ReFan.exe` (eine Datei, ca. 6 MB). Auf dem Zielrechner muss die
 **.NET 10 Desktop Runtime (x64)** installiert sein.
 
 ## Funktionen
@@ -39,8 +39,8 @@ Das Ergebnis ist `publish/Refan.exe` (eine Datei, ca. 6 MB). Auf dem Zielrechner
 - **Sicherheit**: Fällt ein Sensor aus, läuft der Lüfter mit 100 %. Beim Beenden gehen alle Lüfter zurück an das BIOS. Es läuft immer nur eine Instanz.
 - **Profile** (Leise / Normal / Max und eigene): speichern den Zustand aller Steuerungen. Änderungen landen automatisch im aktiven Profil. Umschalten geht über die Kopfzeile, das Tray-Flyout oder das Tray-Menü.
 - **Tray-Flyout**: Ein Linksklick aufs Tray-Icon zeigt die wichtigsten Temperaturen, die Lüfter und die Profilknöpfe. Ein Rechtsklick öffnet das Menü. Das Schließen des Hauptfensters minimiert in den Infobereich (abschaltbar).
-- **Auto-Update**: 20 s nach dem Start und danach alle 12 Stunden fragt ReFan das neueste stabile GitHub-Release ab (`/releases/latest`, Vorabversionen werden ignoriert). Bei einer neueren Version erscheinen ein Banner und ein Tray-Hinweis. „Jetzt aktualisieren“ lädt `ReFan-<version>-win-x64.exe`, prüft Größe und SHA-256, ersetzt die laufende Exe (die alte wird zu `*.old` und beim nächsten Start gelöscht) und startet neu. Abschalten und manuell prüfen geht in den Einstellungen. Ein normaler Build (`dotnet run`) öffnet nur die Download-Seite.
-- **Logo**: als Vektor gezeichnet (`Services/Logo.cs`). Die Exe-Icon-Datei entsteht mit `Refan.exe --export-icon Assets/refan.ico`.
+- **Auto-Update**: 20 s nach dem Start und danach alle 12 Stunden fragt ReFan das neueste stabile GitHub-Release ab (`/releases/latest`, Vorabversionen werden ignoriert). Bei einer neueren Version erscheinen ein Banner und ein Tray-Hinweis. „Jetzt aktualisieren“ lädt `ReFan.exe` aus dem Release, prüft Größe und SHA-256, ersetzt die laufende Exe (die alte wird zu `*.old` und beim nächsten Start gelöscht) und startet neu. Abschalten und manuell prüfen geht in den Einstellungen. Ein normaler Build (`dotnet run`) öffnet nur die Download-Seite.
+- **Logo**: als Vektor gezeichnet (`Services/Logo.cs`). Die Exe-Icon-Datei entsteht mit `ReFan.exe --export-icon Assets/refan.ico`.
 
 Die Konfiguration liegt in `%APPDATA%\Refan\config.json`. Im Simulationsmodus wird `config.sim.json` verwendet.
 
