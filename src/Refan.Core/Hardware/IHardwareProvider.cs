@@ -9,6 +9,12 @@ public interface IHardwareProvider : IDisposable
     void Update();
     IReadOnlyList<HwSensor> Sensors { get; }
     IReadOnlyList<HwControl> Controls { get; }
+
+    /// <summary>
+    /// Hardwarezugriff komplett neu aufbauen (wie ein Neustart der App). Kennungen bleiben gleich,
+    /// die Listen <see cref="Sensors"/> und <see cref="Controls"/> werden ersetzt.
+    /// </summary>
+    void Reopen() { }
 }
 
 public enum SensorKind { Temperature, Fan, Load, Other }

@@ -7,7 +7,9 @@ namespace Refan.Core.Hardware;
 /// <summary>Echte Hardware über LibreHardwareMonitorLib.</summary>
 public sealed class LhmHardwareProvider : IHardwareProvider
 {
-    private readonly Computer _computer = new()
+    private Computer _computer = CreateComputer();
+
+    private static Computer CreateComputer() => new()
     {
         IsCpuEnabled = true,
         IsGpuEnabled = true,
@@ -51,6 +53,13 @@ public sealed class LhmHardwareProvider : IHardwareProvider
     }
 
     public void Update() => _computer.Accept(_visitor);
+
+    public void Reopen()
+    {
+        try { _computer.Close(); } catch { /* alte Instanz ist ohnehin unbrauchbar */ }
+        _computer = CreateComputer();
+        Open();
+    }
 
     private void Discover()
     {

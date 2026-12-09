@@ -57,6 +57,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         engine.Ready += () => _dispatcher.BeginInvoke(OnEngineReady);
         engine.Updated += OnEngineUpdated;
+        engine.Reinitialized += reason => ErrorLog.Write("Hardware", reason);
         engine.TickFailed += ex =>
         {
             ErrorLog.Write("Regelkreis", ex);

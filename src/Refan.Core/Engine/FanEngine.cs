@@ -27,6 +27,8 @@ public sealed class FanEngine : IDisposable
     private readonly AutoResetEvent _wake = new(false);
     private readonly Dictionary<string, float> _applied = [];
     private readonly Dictionary<string, DateTime> _appliedAt = [];
+    private readonly ZeroRpmWatchdog _watchdog = new();
+    private readonly Stopwatch _sinceStart = new();
     private Thread? _thread;
     private volatile bool _running;
 
@@ -53,6 +55,8 @@ public sealed class FanEngine : IDisposable
     public event Action<Exception>? TickFailed;
     /// <summary>Neuer Snapshot verfügbar; Engine-Thread.</summary>
     public event Action<EngineSnapshot>? Updated;
+    /// <summary>Hardware wurde neu initialisiert (Grund als Text); Engine-Thread.</summary>
+    public event Action<string>? Reinitialized;
 
     public void Start()
     {
@@ -80,6 +84,7 @@ public sealed class FanEngine : IDisposable
             return;
         }
         Ready?.Invoke();
+        _sinceStart.Start();
 
         var sw = Stopwatch.StartNew();
         double last = 0;
@@ -90,6 +95,7 @@ public sealed class FanEngine : IDisposable
             {
                 Tick(Math.Clamp(now - last, 0.05, 10));
                 Error = null;
+                CheckWatchdog();
             }
             catch (Exception ex)
             {
@@ -168,6 +174,28 @@ public sealed class FanEngine : IDisposable
         var snap = new EngineSnapshot(sensors, curveValues, curveInputs, controlStates);
         Snapshot = snap;
         Updated?.Invoke(snap);
+    }
+
+    /// <summary>Alle angesteuerten Lüfter einer Hardware melden 0 RPM: Zugriff neu aufbauen.</summary>
+    private void CheckWatchdog()
+    {
+        if (Snapshot is not { } snap) return;
+        var states = _hw.Controls
+            .Where(c => snap.Controls.ContainsKey(c.Id))
+            .Select(c => (c.HardwareName, snap.Controls[c.Id].Percent, snap.Controls[c.Id].Rpm));
+        if (_watchdog.Check(states, _sinceStart.Elapsed, DateTime.UtcNow) is not { } hardware) return;
+
+        _hw.Reopen();
+        lock (SyncRoot)
+        {
+            // Neue Steuerungsobjekte: beim nächsten Tick sofort wieder alle Werte setzen.
+            _applied.Clear();
+            _appliedAt.Clear();
+            SyncControls();
+        }
+        Reinitialized?.Invoke(
+            $"Alle angesteuerten Lüfter von „{hardware}“ meldeten 0 RPM; Hardware neu initialisiert (Versuch {_watchdog.Attempts}).");
+        _wake.Set();
     }
 
     private void Apply(HwControl hc, float target)
