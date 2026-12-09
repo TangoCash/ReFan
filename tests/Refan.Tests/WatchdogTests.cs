@@ -11,14 +11,47 @@ public class WatchdogTests
     private static (string, float?, float?)[] Board(float rpm1, float rpm2) =>
         [("Nuvoton", 45f, rpm1), ("Nuvoton", 30f, rpm2)];
 
+    /// <summary>Simuliert dauerhaft 0 RPM in 1-s-Ticks und sammelt die Zeitpunkte der Aktionen.</summary>
+    private static List<(int Second, WatchdogAction Action)> RunZero(ZeroRpmWatchdog w, int seconds)
+    {
+        var events = new List<(int, WatchdogAction)>();
+        for (int s = 0; s <= seconds; s++)
+        {
+            var (a, _) = w.Check(Board(0, 0), TimeSpan.FromSeconds(30 + s), T0.AddSeconds(s));
+            if (a != WatchdogAction.None) events.Add((s, a));
+        }
+        return events;
+    }
+
     [Fact]
-    public void TriggersWhenAllFansOfHardwareStayAtZero()
+    public void FollowsScheduleThenGivesUp()
+    {
+        var events = RunZero(new ZeroRpmWatchdog(), 700);
+        // Versuche nach 15, +30, +60, +120, +300 s; Hinweis 30 s nach dem letzten Versuch.
+        Assert.Equal(
+            [(15, WatchdogAction.Reinitialize), (45, WatchdogAction.Reinitialize), (105, WatchdogAction.Reinitialize),
+             (225, WatchdogAction.Reinitialize), (525, WatchdogAction.Reinitialize), (555, WatchdogAction.GiveUp)],
+            events);
+    }
+
+    [Fact]
+    public void ReportsRecoveryAfterGivingUp()
     {
         var w = new ZeroRpmWatchdog();
-        Assert.Null(w.Check(Board(0, 0), Early, T0));
-        Assert.Null(w.Check(Board(0, 0), Early, T0.AddSeconds(10)));
-        Assert.Equal("Nuvoton", w.Check(Board(0, 0), Early, T0.AddSeconds(15)));
-        Assert.Equal(1, w.Attempts);
+        RunZero(w, 600);
+        var (a, hw) = w.Check(Board(800, 0), Early, T0.AddSeconds(601));
+        Assert.Equal(WatchdogAction.Recovered, a);
+        Assert.Equal("Nuvoton", hw);
+    }
+
+    [Fact]
+    public void StopsWhenFansRecoverMidSchedule()
+    {
+        var w = new ZeroRpmWatchdog();
+        RunZero(w, 50); // zwei Versuche
+        Assert.Equal(2, w.Attempts);
+        for (int s = 51; s < 400; s++)
+            Assert.Equal(WatchdogAction.None, w.Check(Board(900, 0), Early, T0.AddSeconds(s)).Action);
     }
 
     [Fact]
@@ -26,12 +59,12 @@ public class WatchdogTests
     {
         var w = new ZeroRpmWatchdog();
         w.Check(Board(0, 900), Early, T0);
-        Assert.Null(w.Check(Board(0, 900), Early, T0.AddSeconds(30)));
+        Assert.Equal(WatchdogAction.None, w.Check(Board(0, 900), Early, T0.AddSeconds(30)).Action);
 
         // Unter 20 % dürfen Lüfter stehen (z. B. Zero-RPM-Modus).
         (string, float?, float?)[] idle = [("GPU", 0f, 0f), ("GPU", 10f, 0f)];
         w.Check(idle, Early, T0);
-        Assert.Null(w.Check(idle, Early, T0.AddSeconds(30)));
+        Assert.Equal(WatchdogAction.None, w.Check(idle, Early, T0.AddSeconds(30)).Action);
     }
 
     [Fact]
@@ -48,24 +81,15 @@ public class WatchdogTests
         ];
         var w = new ZeroRpmWatchdog();
         for (int s = 0; s <= 120; s += 5)
-            Assert.Null(w.Check(board, Early, T0.AddSeconds(s)));
+            Assert.Equal(WatchdogAction.None, w.Check(board, Early, T0.AddSeconds(s)).Action);
         Assert.Equal(0, w.Attempts);
     }
 
     [Fact]
-    public void RecoveryResetsTimerAndLimitsApply()
+    public void IgnoresNewZeroPhaseAfterStartPeriod()
     {
-        var w = new ZeroRpmWatchdog { MaxAttempts = 1 };
-        w.Check(Board(0, 0), Early, T0);
-        w.Check(Board(800, 700), Early, T0.AddSeconds(10)); // erholt
-        Assert.Null(w.Check(Board(0, 0), Early, T0.AddSeconds(16)));
-        Assert.NotNull(w.Check(Board(0, 0), Early, T0.AddSeconds(31)));
-        // Versuche aufgebraucht
-        w.Check(Board(0, 0), Early, T0.AddSeconds(40));
-        Assert.Null(w.Check(Board(0, 0), Early, T0.AddSeconds(60)));
-        // Nach der Startphase nie
-        var late = new ZeroRpmWatchdog();
-        late.Check(Board(0, 0), TimeSpan.FromMinutes(6), T0);
-        Assert.Null(late.Check(Board(0, 0), TimeSpan.FromMinutes(6), T0.AddSeconds(30)));
+        var w = new ZeroRpmWatchdog();
+        for (int s = 0; s <= 60; s++)
+            Assert.Equal(WatchdogAction.None, w.Check(Board(0, 0), TimeSpan.FromMinutes(6), T0.AddSeconds(s)).Action);
     }
 }

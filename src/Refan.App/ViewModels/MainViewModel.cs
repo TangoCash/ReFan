@@ -12,6 +12,11 @@ using Refan.Core.Hardware;
 
 namespace Refan.App.ViewModels;
 
+public sealed record TrayInfo(
+    string Header,
+    IReadOnlyList<(string Name, string Value)> Temperatures,
+    IReadOnlyList<(string Name, string Percent, string Rpm)> Fans);
+
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly FanEngine _engine;
@@ -58,6 +63,22 @@ public sealed partial class MainViewModel : ObservableObject
         engine.Ready += () => _dispatcher.BeginInvoke(OnEngineReady);
         engine.Updated += OnEngineUpdated;
         engine.Reinitialized += reason => ErrorLog.Write("Hardware", reason);
+        engine.FanSensorsUnavailable += hardware =>
+        {
+            string text = $"{NoRpmPrefix} „{hardware}“: Alle Lüfter melden auch nach mehreren Neuinitialisierungen 0 RPM. " +
+                          "Drehzahlanzeige und Steuerung dieses Chips arbeiten vermutlich nicht. Bitte ReFan neu starten (Details in error.log).";
+            ErrorLog.Write("Hardware", text);
+            _dispatcher.BeginInvoke(() =>
+            {
+                ErrorText = text;
+                Warn?.Invoke("ReFan: keine Lüfterdrehzahlen", $"Von „{hardware}“ kommen keine Drehzahlen. Bitte ReFan neu starten.");
+            });
+        };
+        engine.FanSensorsRecovered += hardware =>
+        {
+            ErrorLog.Write("Hardware", $"Drehzahlen von „{hardware}“ sind wieder da.");
+            _dispatcher.BeginInvoke(() => { if (ErrorText?.StartsWith(NoRpmPrefix) == true) ErrorText = null; });
+        };
         engine.TickFailed += ex =>
         {
             ErrorLog.Write("Regelkreis", ex);
@@ -133,10 +154,23 @@ public sealed partial class MainViewModel : ObservableObject
     public Action<GraphCurveViewModel>? EditCurveRequested { get; set; }
     public Func<string, string, bool>? Confirm { get; set; }
     public Action<string, string>? Inform { get; set; }
+    /// <summary>Von der App gesetzt: Warnung als Benachrichtigung am Tray-Icon (Fenster ist evtl. versteckt).</summary>
+    public Action<string, string>? Warn { get; set; }
+
+    private const string NoRpmPrefix = "Keine Lüfterdrehzahlen von";
 
     /// <summary>Kurzinfo für den Tray-Tooltip.</summary>
-    public string TrayText => (ActiveProfile is { } p ? $"Profil {p.Name} · " : "") + string.Join(", ",
-        Controls.Where(c => c.Enabled && !c.Hidden).Take(2).Select(c => $"{c.Name} {c.PercentText}"));
+    /// <summary>Inhalt des Tray-Tooltips: Profil, Temperaturen (Kurvennamen wie im Flyout) und Lüfter.</summary>
+    public TrayInfo GetTrayInfo()
+    {
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        string header = "ReFan" + (ActiveProfile is { } p ? $" · Profil {p.Name}" : "");
+        var temps = KeyCurves.Where(c => c.Temperature is not null)
+            .Select(c => (c.Name, $"{c.Temperature!.Value.ToString("0.0", culture)} °C")).ToList();
+        var fans = VisibleControls
+            .Select(c => (c.Name, c.PercentText, c.RpmText)).ToList();
+        return new TrayInfo(header, temps, fans);
+    }
 
     public void MarkDirty()
     {
@@ -164,7 +198,6 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var p in Profiles) p.IsActive = p == profile;
         foreach (var c in Controls) c.RefreshAll();
         OnPropertyChanged(nameof(ActiveProfile));
-        OnPropertyChanged(nameof(TrayText));
         Changed();
     }
 
@@ -187,7 +220,6 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var name = Prompt?.Invoke("Profil umbenennen", profile.Name);
         if (!string.IsNullOrWhiteSpace(name)) profile.Name = name;
-        OnPropertyChanged(nameof(TrayText));
     }
 
     private void DeleteProfile(ProfileViewModel profile)
@@ -307,7 +339,6 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var c in Controls) c.Update(snap.Controls.GetValueOrDefault(c.HardwareId));
         // Ein erfolgreicher Tick beendet einen früheren Regelkreis-Fehler.
         if (ErrorText?.StartsWith("Fehler im Regelkreis") == true) ErrorText = null;
-        OnPropertyChanged(nameof(TrayText));
     }
 
     private CurveViewModel AddCurveViewModel(Curve c)

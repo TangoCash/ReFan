@@ -57,6 +57,10 @@ public sealed class FanEngine : IDisposable
     public event Action<EngineSnapshot>? Updated;
     /// <summary>Hardware wurde neu initialisiert (Grund als Text); Engine-Thread.</summary>
     public event Action<string>? Reinitialized;
+    /// <summary>Alle Versuche erfolglos: von dieser Hardware kommen keine Drehzahlen; Engine-Thread.</summary>
+    public event Action<string>? FanSensorsUnavailable;
+    /// <summary>Nach <see cref="FanSensorsUnavailable"/> kommen doch wieder Drehzahlen; Engine-Thread.</summary>
+    public event Action<string>? FanSensorsRecovered;
 
     public void Start()
     {
@@ -176,26 +180,41 @@ public sealed class FanEngine : IDisposable
         Updated?.Invoke(snap);
     }
 
-    /// <summary>Alle angesteuerten Lüfter einer Hardware melden 0 RPM: Zugriff neu aufbauen.</summary>
+    /// <summary>
+    /// Alle angesteuerten Lüfter einer Hardware melden 0 RPM: Zugriff nach Zeitplan neu aufbauen,
+    /// nach dem letzten erfolglosen Versuch den Nutzer informieren.
+    /// </summary>
     private void CheckWatchdog()
     {
         if (Snapshot is not { } snap) return;
         var states = _hw.Controls
             .Where(c => snap.Controls.ContainsKey(c.Id))
             .Select(c => (c.HardwareName, snap.Controls[c.Id].Percent, snap.Controls[c.Id].Rpm));
-        if (_watchdog.Check(states, _sinceStart.Elapsed, DateTime.UtcNow) is not { } hardware) return;
+        var (action, hardware) = _watchdog.Check(states, _sinceStart.Elapsed, DateTime.UtcNow);
 
-        _hw.Reopen();
-        lock (SyncRoot)
+        switch (action)
         {
-            // Neue Steuerungsobjekte: beim nächsten Tick sofort wieder alle Werte setzen.
-            _applied.Clear();
-            _appliedAt.Clear();
-            SyncControls();
+            case WatchdogAction.Reinitialize:
+                _hw.Reopen();
+                lock (SyncRoot)
+                {
+                    // Neue Steuerungsobjekte: beim nächsten Tick sofort wieder alle Werte setzen.
+                    _applied.Clear();
+                    _appliedAt.Clear();
+                    SyncControls();
+                }
+                Reinitialized?.Invoke(
+                    $"Alle angesteuerten Lüfter von „{hardware}“ meldeten 0 RPM; Hardware neu initialisiert " +
+                    $"(Versuch {_watchdog.Attempts} von {_watchdog.MaxAttempts}).");
+                _wake.Set();
+                break;
+            case WatchdogAction.GiveUp:
+                FanSensorsUnavailable?.Invoke(hardware!);
+                break;
+            case WatchdogAction.Recovered:
+                FanSensorsRecovered?.Invoke(hardware!);
+                break;
         }
-        Reinitialized?.Invoke(
-            $"Alle angesteuerten Lüfter von „{hardware}“ meldeten 0 RPM; Hardware neu initialisiert (Versuch {_watchdog.Attempts}).");
-        _wake.Set();
     }
 
     private void Apply(HwControl hc, float target)

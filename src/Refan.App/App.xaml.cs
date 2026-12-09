@@ -19,6 +19,7 @@ public partial class App : Application
     private MainWindow? _window;
     private TrayIcon? _tray;
     private FlyoutWindow? _flyout;
+    private TrayTooltipWindow? _trayTooltip;
     private DispatcherTimer? _trayTimer;
     private bool _shuttingDown;
 
@@ -92,9 +93,19 @@ public partial class App : Application
         _tray = new TrayIcon(ShowMainWindow, ExitApp, () => _flyout.Toggle(),
             () => vm.Profiles.Select(p => (p.Name, p.IsActive, (Action)(() => vm.ActivateProfile(p)))).ToList());
         _trayTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        _trayTimer.Tick += (_, _) => _tray.Text = "ReFan – " + (vm.TrayText is { Length: > 0 } t ? t : "läuft");
+        _trayTooltip = new TrayTooltipWindow();
+        _tray.HoverStarted += pos =>
+        {
+            if (_flyout.IsVisible) return;
+            _trayTooltip.Update(vm.GetTrayInfo());
+            _trayTooltip.ShowNear(pos, System.Windows.Forms.Screen.FromPoint(pos).WorkingArea);
+        };
+        _tray.HoverEnded += () => _trayTooltip.Hide();
+        // Werte aktualisieren, solange der Tooltip offen ist.
+        _trayTimer.Tick += (_, _) => { if (_trayTooltip.IsVisible) _trayTooltip.Update(vm.GetTrayInfo()); };
         _trayTimer.Start();
 
+        vm.Warn = (title, text) => _tray?.ShowBalloon(title, text, ShowMainWindow, warning: true);
         vm.UpdateFound = release => _tray?.ShowBalloon("ReFan-Update verfügbar",
             $"Version {release.Version} ist erschienen. Klicken zum Öffnen.", ShowMainWindow);
         vm.RestartForUpdate = RestartForUpdate;
@@ -137,6 +148,7 @@ public partial class App : Application
         _tray = null;
         _window?.ForceClose();
         _flyout?.Close();
+        _trayTooltip?.Close();
         Shutdown();
     }
 
