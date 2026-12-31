@@ -1,4 +1,5 @@
 using LibreHardwareMonitor.Hardware;
+using LibreHardwareMonitor.KernelDriver;
 using Microsoft.Win32;
 
 namespace Refan.Core.Hardware;
@@ -7,6 +8,10 @@ namespace Refan.Core.Hardware;
 /// <summary>Echte Hardware über LibreHardwareMonitorLib.</summary>
 public sealed class LhmHardwareProvider : IHardwareProvider
 {
+    // LHM nimmt sonst seinen eigenen Treiber HAWK; ReFan setzt auf das separat installierte PawnIO.
+    // Muss vor dem ersten Computer.Open() feststehen.
+    static LhmHardwareProvider() => HardwareDriver.Kind = HardwareDriverKind.PawnIo;
+
     private Computer _computer = CreateComputer();
 
     private static Computer CreateComputer() => new()
